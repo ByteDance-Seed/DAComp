@@ -182,7 +182,8 @@ class DEDEvaluator:
                     }
 
                 completion = client.chat.completions.create(**api_params)
-                return completion.choices[0].message.content
+                choice = completion.choices[0]
+                content = choice.message.content
 
             except Exception as e:
                 if "429" in str(e) or "Too Many Requests" in str(e):
@@ -200,7 +201,13 @@ class DEDEvaluator:
                         logger.error(f"API call failed (attempt {attempt + 1}/{max_retries}): {e}")
                     if attempt == max_retries - 1:
                         return None
-                    time.sleep(1) 
+                    time.sleep(1)
+            else:
+                # Repeating the same request with the same budget will likely
+                # truncate it again. Report the failed judgment to the caller.
+                if choice.finish_reason == "length":
+                    raise ValueError("Judge response truncated (finish_reason=length)")
+                return content
 
         return None
 
